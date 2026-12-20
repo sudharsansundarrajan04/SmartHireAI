@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartHire AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h2>SmartHire AI</h2>
+    <p>AI-Based Recruitment Automation System</p>
+</header>
+
+<nav>
+    <a href="#dashboard">Dashboard</a>
+    <a href="#application">Apply for Job</a>
+</nav>
+
+<main>
+    <section id="dashboard">
+        <h1>Welcome to SmartHire AI</h1>
+        <p>Automating recruitment with Artificial Intelligence.</p>
+
+        <section class="cards">
+    <div class="card">
+        <h3>Total Applications</h3>
+        <h2 id="totalApplications">0</h2>
+    </div>
+
+    <div class="card">
+        <h3>Shortlisted</h3>
+        <h2 id="shortlisted">0</h2>
+    </div>
+
+    <div class="card">
+        <h3>Pending Review</h3>
+        <h2 id="pendingReview">0</h2>
+    </div>
+</section>
+    <section id="application" class="application">
+        <h1>Candidate Application Form</h1>
+        <p>Submit your details and upload your resume.</p>
+
+        <form id="applicationForm">
+
+            <label>Candidate Name</label>
+            <input type="text" name="candidate_name" required>
+
+            <label>Email</label>
+            <input type="email" name="email" required>
+
+            <label>Applied Position</label>
+            <select name="position" required>
+                <option value="">Select Position</option>
+                <option>Python Developer</option>
+                <option>Java Developer</option>
+                <option>Data Analyst</option>
+            </select>
+
+            <label>Years of Experience</label>
+            <input type="number" name="experience" min="0" required>
+
+            <label>Expected Salary</label>
+            <input type="number" name="salary" min="0" required>
+
+            <label>Technical Skills</label>
+            <textarea name="skills" required></textarea>
+
+            <label>Project Description</label>
+            <textarea name="project" required></textarea>
+
+            <label>Upload Resume (PDF)</label>
+            <input type="file" name="resume" accept=".pdf,application/pdf" required>
+
+            <button type="submit">Submit Application</button>
+
+        </form>
+    </section>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
+

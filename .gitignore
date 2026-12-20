@@ -1,0 +1,21 @@
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.env
+
+# Temporary files
+*.log
+*.db
+.DS_Store
+
+# Uploaded resumes and files
+backend/uploads/
+frontend/uploads/
+static/uploads/
+
+# Python development
+.pytest_cache/
+.mypy_cache/

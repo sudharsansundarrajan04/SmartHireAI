@@ -1,0 +1,889 @@
+{
+  "name": "SmartHire AI - Application Screening",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/extract-resume",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "resume"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d739ea99-8221-4c17-aff1-2e942318fcf7",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1248,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e7e30436-3cdc-40f2-9db0-cc5565269e2e",
+              "name": "=candidate_name",
+              "value": "={{ $('Webhook').item.json.body.candidate_name }}",
+              "type": "string"
+            },
+            {
+              "id": "55d99515-e8f5-40d3-8195-5483ae7de1a7",
+              "name": "=email",
+              "value": "={{ $('Webhook').item.json.body.email }}",
+              "type": "string"
+            },
+            {
+              "id": "18e6b33c-c47f-4959-b40c-89bdd14e174d",
+              "name": "=applied_position",
+              "value": "={{ $('Webhook').item.json.body.position }}",
+              "type": "string"
+            },
+            {
+              "id": "bddfac51-872a-4339-8d46-17036fbbad82",
+              "name": "=resume_text",
+              "value": "={{$json.extracted_text}}",
+              "type": "string"
+            },
+            {
+              "id": "80c254e3-d71a-4e55-aa47-f74c1726e86d",
+              "name": "=resume_filename",
+              "value": "={{$json.filename}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "985a77cd-72bc-4a6e-aee2-9c61e4eecd51",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1456,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\nYou are an AI recruitment assistant.\n\nAnalyse the candidate's resume and application details.\n\nCandidate Name:\n{{$json.candidate_name}}\n\nApplied Position:\n{{$json.applied_position}}\n\nResume Text:\n{{$json.resume_text}}\n\nPerform the following tasks:\n\n1. Summarise the candidate's profile.\n2. Identify technical skills.\n3. Identify programming languages and frameworks.\n4. Identify relevant project experience.\n5. Identify missing or unclear information.\n6. Generate three technical interview questions\n   relevant to the applied position.\n7. Extract the candidate's technical skills as a list.\n8. Return the candidate skills in JSON format.\n\nUse this exact JSON structure:\n\n{\n  \"candidate_skills\": [\n    \"Python\",\n    \"Java\",\n    \"MySQL\",\n    \"Machine Learning\"\n  ]\n}\n\nReturn only valid JSON for the skills extraction.\n\nReturn the result in a clear, structured format.\n\nDo not make a final hiring or rejection decision.\n",
+        "batching": {}
+      },
+      "id": "7b1c8267-71ec-4e10-8507-f80263561926",
+      "name": "Basic LLM Chain1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1616,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "=models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "id": "dded369b-446f-4f33-a2c3-e63627a5476b",
+      "name": "Google Gemini Chat Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1600,
+        1184
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "D7QRU2nbrOOfioFh",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extract the technical skills from the candidate assessment below.\n\nCandidate assessment:\n{{$json.text}}\n\nReturn ONLY valid JSON in this format:\n\n{\n  \"candidate_skills\": [\n    \"Python\",\n    \"Java\",\n    \"MySQL\",\n    \"Machine Learning\"\n  ]\n}\n\nDo not include explanations or Markdown.\nDo not invent skills that are not mentioned.",
+        "batching": {}
+      },
+      "id": "a425698f-da78-403a-996a-88088f98ea60",
+      "name": "AI Skills Extraction",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1968,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "id": "551e5ad3-40d6-48d0-9b0a-c7b6743f93c9",
+      "name": "Google Gemini Chat Model2",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1904,
+        1216
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "D7QRU2nbrOOfioFh",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/match-candidate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  {\n    candidate_skills: JSON.parse($('AI Skills Extraction').item.json.text).candidate_skills,\n    required_skills: $('Get Job Requirements').item.json.Required_Skills.split(',').map(skill => skill.trim())\n  }\n}}",
+        "options": {}
+      },
+      "id": "6cb1e596-df6c-4ea7-bb64-cead0b05f5c6",
+      "name": "Python Skill Matching API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2544,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw",
+          "mode": "list",
+          "cachedResultName": "SmartHire AI – Candidate Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Candidate_Applications",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Application_ID": "={{ $execution.id }}",
+            "Candidate_Name": "={{ $json.body.candidate_name }}",
+            "Email": "={{ $json.body.email }}",
+            "Applied_Position": "={{ $json.body.position }}",
+            "Resume_Filename": "=resume",
+            "Applied_Date": "={{ $now }}",
+            "Application_Status": "Pending HR Review",
+            "Technical_Skills": "=",
+            "Matched_Skills": "="
+          },
+          "matchingColumns": [
+            "Email"
+          ],
+          "schema": [
+            {
+              "id": "Application_ID",
+              "displayName": "Application_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Candidate_Name",
+              "displayName": "Candidate_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Applied_Position",
+              "displayName": "Applied_Position",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Resume_Filename",
+              "displayName": "Resume_Filename",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Technical_Skills",
+              "displayName": "Technical_Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Matched_Skills",
+              "displayName": "Matched_Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Missing_Skills",
+              "displayName": "Missing_Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Matching_Score",
+              "displayName": "Matching_Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AI_Assessment",
+              "displayName": "AI_Assessment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Interview_Questions",
+              "displayName": "Interview_Questions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Application_Status",
+              "displayName": "Application_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Applied_Date",
+              "displayName": "Applied_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "1ea01906-db0c-4472-9057-e464e9f6c001",
+      "name": "Append or update row in sheet1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1552,
+        736
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qgEiNp9zZ9EowK5r",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Candidate details:\nName: {{ $('Webhook').item.json.body.candidate_name }}\nApplied Position: {{ $('Webhook').item.json.body.position }}\nYears of Experience:{{ $('Webhook').item.json.body.experience }}\nExpected Salary: {{ $('Webhook').item.json.body.salary }}\nTechnical Skills: {{ $('Webhook').item.json.body.skills }}\nProject Description: {{ $('Webhook').item.json.body.project }}\n\nUsing only the details above:\n\nAnalyze the candidate's technical skills.\n\nGenerate a candidate profile summary.\n\nIdentify skills relevant to the applied position.\n\nIdentify missing or unclear information.\n\nGenerate 3 technical interview questions based on the candidate's skills.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "id": "c10edb3b-201d-47ee-80d9-b28e0ff600bf",
+      "name": "Basic LLM Chain2",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1776,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "id": "cc99872c-7f1c-4a5c-8b38-19a2f35feb86",
+      "name": "Google Gemini Chat Model3",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1840,
+        912
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "D7QRU2nbrOOfioFh",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8ed1af46-ac71-4bf2-9957-965065239703",
+              "leftValue": "={{ $('Webhook').item.json.body.experience }}",
+              "rightValue": "3",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7166bfc1-2cab-4301-a6f9-8fb0674924b6",
+      "name": "If1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2128,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "Python Developer",
+                    "rightValue": "={{ $('Webhook').item.json.body.position }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "6665222e-1281-47a3-bf59-aac034517417"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "381aa7f6-9531-471b-a36f-5594eb66ef0e",
+                    "leftValue": "Java Developer",
+                    "rightValue": "={{ $('Webhook').item.json.body.position }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4bb10fa0-447b-42bc-ab76-41b309c0346d",
+                    "leftValue": "Data Analyst",
+                    "rightValue": "={{ $('Webhook').item.json.body.position }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "43faacec-6d87-4fb1-b74e-57e434cd6cb4",
+      "name": "Switch1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2400,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "sudharsansundarrajan04@gmail.com",
+        "subject": "Java Developer ",
+        "message": "=Hello {{ $('Webhook').item.json.body.candidate_name }},\n\nThank you for applying for the {{ $('Webhook').item.json.body.position }} position.\n\nYour application has been successfully received by SmartHire AI.\n\n**Application Screening Details**\n\n- Candidate Name: {{ $('Webhook').item.json.body.candidate_name }}\n- Applied Position: {{ $('Webhook').item.json.body.position }}\n\n**Application Status:** Pending HR Review\n\nOur HR team will review your application and contact you regarding the next steps.\n\nThank you,\nSmartHire AI Recruitment Team",
+        "options": {}
+      },
+      "id": "e4bb65de-eeea-4b1b-9625-db43c26f9af7",
+      "name": "Send a message4",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2560,
+        512
+      ],
+      "webhookId": "62c7032d-9163-48b1-a4fd-0cc53a420942",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vuj5BDkHcH5d3TUs",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "sudharsansundarrajan04@gmail.com",
+        "subject": "Python Developer ",
+        "message": "=Hello {{ $('Webhook').item.json.body.candidate_name }},\n\nThank you for applying for the {{ $('Webhook').item.json.body.position }} position.\n\nYour application has been successfully received by SmartHire AI.\n\n**Application Screening Details**\n\n- Candidate Name: {{ $('Webhook').item.json.body.candidate_name }}\n- Applied Position: {{ $('Webhook').item.json.body.position }}\n\n**Application Status:** Pending HR Review\n\nOur HR team will review your application and contact you regarding the next steps.\n\nThank you,\nSmartHire AI Recruitment Team",
+        "options": {}
+      },
+      "id": "59c61e25-5987-47ea-9468-7492b8f6b241",
+      "name": "Send a message5",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2576,
+        672
+      ],
+      "webhookId": "29bb20ba-32a8-4dd8-98b5-b11fb7a286e7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vuj5BDkHcH5d3TUs",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "sudharsansundarrajan04@gmail.com",
+        "subject": "Data Analyst ",
+        "emailType": "text",
+        "message": "=Hello {{ $('Webhook').item.json.body.candidate_name }},\n\nThank you for applying for the {{ $('Webhook').item.json.body.position }} position.\n\nYour application has been successfully received by SmartHire AI.\n\n**Application Screening Details**\n\n- Candidate Name: {{ $('Webhook').item.json.body.candidate_name }}\n- Applied Position: {{ $('Webhook').item.json.body.position }}\n\n**Application Status:** Pending HR Review\n\nOur HR team will review your application and contact you regarding the next steps.\n\nThank you,\nSmartHire AI Recruitment Team",
+        "options": {}
+      },
+      "id": "6aa3eece-cf80-4327-9b72-d6f54437b781",
+      "name": "Send a message6",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2576,
+        832
+      ],
+      "webhookId": "f86ab5dd-5f83-43ac-8ecf-5e84a03378b3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vuj5BDkHcH5d3TUs",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "sudharsansundarrajan04@gmail.com",
+        "subject": "Sorry Not Eligible",
+        "emailType": "text",
+        "message": "={{ $('On form submission1').item.json['Years of Experience'] }}",
+        "options": {}
+      },
+      "id": "26875e78-deb9-427f-8add-497767d072ec",
+      "name": "Send a message7",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2880,
+        800
+      ],
+      "webhookId": "6c3698c7-2733-4d2c-a8b6-a8391981c67d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vuj5BDkHcH5d3TUs",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw",
+          "mode": "list",
+          "cachedResultName": "SmartHire AI – Candidate Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1780693711,
+          "mode": "list",
+          "cachedResultName": "Job_Requirements",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw/edit#gid=1780693711"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2768,
+        1008
+      ],
+      "id": "086fa31b-e511-403d-984b-9d855d604f16",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qgEiNp9zZ9EowK5r",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw",
+          "mode": "list",
+          "cachedResultName": "SmartHire AI – Candidate Database",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1780693711,
+          "mode": "list",
+          "cachedResultName": "Job_Requirements",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1AuMGg07-wl3eFDowWDYp-8sxksKIr7W4MU7HNt1PROw/edit#gid=1780693711"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Position",
+              "lookupValue": "={{ $('Edit Fields').item.json.applied_position }}"
+            }
+          ]
+        },
+        "combineFilters": "OR",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2320,
+        1008
+      ],
+      "id": "81d6f212-e9a1-42f6-9c21-e982990ad524",
+      "name": "Get Job Requirements",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "qgEiNp9zZ9EowK5r",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smarthire-application",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        1056,
+        688
+      ],
+      "id": "8bb058f5-4f70-4b41-b7e2-b724607fc5a6",
+      "name": "Webhook",
+      "webhookId": "90fa598c-4a4b-4cd4-a896-b0738660b4d2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "AI Skills Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Skills Extraction": {
+      "main": [
+        [
+          {
+            "node": "Get Job Requirements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Skills Extraction",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Python Skill Matching API": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain2": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Send a message4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message6",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        []
+      ]
+    },
+    "Get Job Requirements": {
+      "main": [
+        [
+          {
+            "node": "Python Skill Matching API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8168af0e-ab68-4aea-bfa6-47d2690c5e86",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d332fca6d6610480138f1a13cd4615b9a8be912242adff18b6773fe54ecb3d5"
+  },
+  "nodeGroups": [],
+  "id": "6545lVBRSsJuyasw",
+  "tags": []
+}
